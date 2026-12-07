@@ -1,0 +1,12 @@
+{
+  "name": "hatchflow",
+  "version": "0.1.0",
+  "description": "Automated in-place archive inbox processor combining Bun (orchestrator, rules, SQLite, web UI) with HatchZip (Rust parallel in-place extractor).",
+  "type": "module",
+  "scripts": {
+    "start": "bun run src/cli.ts",
+    "test": "bun test",
+    "typecheck": "bunx --bun tsc --noEmit",
+    "build": "bun build src/cli.ts --compile --outfile bin/hatchflow.exe"
+  }
+}

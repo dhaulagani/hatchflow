@@ -1,0 +1,15 @@
+# Compiled & third-party binaries
+bin/
+
+# Runtime workspace & SQLite databases
+workspace/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Dependencies & test artifacts
+node_modules/
+tests/.tmp_test_workspace/
+.DS_Store
+Thumbs.db
+*.env

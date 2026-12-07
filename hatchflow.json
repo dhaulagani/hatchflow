@@ -1,0 +1,41 @@
+{
+  "inboxDir": "./workspace/inbox",
+  "stagingDir": "./workspace/staging",
+  "outputBaseDir": "./workspace/sorted",
+  "dbPath": "./workspace/hatchflow.sqlite",
+  "keepArchive": false,
+  "keepFree": "2GB",
+  "nested": true,
+  "collisionPolicy": "rename",
+  "deleteEmptyStaging": true,
+  "watchIntervalMs": 1500,
+  "stabilityChecks": 2,
+  "rules": [
+    {
+      "name": "CAD Drawings",
+      "extensions": [".dwg", ".dxf", ".dwt"],
+      "destination": "CAD"
+    },
+    {
+      "name": "Geospatial & KMZ",
+      "extensions": [".kmz", ".kml", ".shp", ".geojson"],
+      "destination": "GIS"
+    },
+    {
+      "name": "Spreadsheets & Data",
+      "extensions": [".xlsx", ".xls", ".csv", ".parquet"],
+      "destination": "Data"
+    },
+    {
+      "name": "Documents & PDFs",
+      "extensions": [".pdf", ".docx", ".pptx", ".txt", ".md"],
+      "destination": "Docs"
+    },
+    {
+      "name": "Media & Images",
+      "extensions": [".png", ".jpg", ".jpeg", ".webp", ".mp4"],
+      "destination": "Media"
+    }
+  ],
+  "defaultDestination": "Other"
+}
