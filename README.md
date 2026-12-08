@@ -60,7 +60,8 @@ bun run src/cli.ts context-menu uninstall
 
 Running `context-menu install` registers a native per-user (`HKCU`) cascading **HatchFlow** submenu (no administrator privileges required):
 
-- **On archive files** (`.zip`, `.7z`, `.rar`, `.tar`, `.gz`, `.tgz`, `.bz2`, `.xz`, `.zst`, `.001`):
+- **On any file (`*`)** (`.xlsx`, `.dwg`, `.pdf`, `.zip`, `.7z`, `.rar`, `.tar.*`, etc.):
+  - *Pack to ZIP (HatchZip)*
   - *Extract & Sort In-Place (Save Space)*
   - *Extract & Sort (Keep Archive)*
   - *Extract Here In-Place (HatchZip)*

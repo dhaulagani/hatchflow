@@ -111,11 +111,17 @@ describe("HatchFlow Core & E2E Pipeline", () => {
       hatchzipBin: resolveHatchZipBin(),
     });
 
-    const zipRoot = entries.find(
-      (e) => e.regPath === "HKCU\\Software\\Classes\\SystemFileAssociations\\.zip\\shell\\HatchFlow"
+    const allFilesRoot = entries.find(
+      (e) => e.regPath === "HKCU\\Software\\Classes\\*\\shell\\HatchFlow"
     );
-    expect(zipRoot).toBeDefined();
-    expect(zipRoot?.values.some((v) => v.name === "SubCommands" && v.data === "")).toBe(true);
+    expect(allFilesRoot).toBeDefined();
+    expect(allFilesRoot?.values.some((v) => v.name === "SubCommands" && v.data === "")).toBe(true);
+
+    const filePackCmd = entries.find(
+      (e) => e.regPath === "HKCU\\Software\\Classes\\*\\shell\\HatchFlow\\shell\\01_pack_zip\\command"
+    );
+    expect(filePackCmd).toBeDefined();
+    expect(filePackCmd?.values[0].data).toContain("pack \"%1\"");
 
     const dirPackCmd = entries.find(
       (e) => e.regPath === "HKCU\\Software\\Classes\\Directory\\shell\\HatchFlow\\shell\\01_pack_zip\\command"
@@ -123,7 +129,7 @@ describe("HatchFlow Core & E2E Pipeline", () => {
     expect(dirPackCmd).toBeDefined();
     expect(dirPackCmd?.values[0].data).toContain("pack \"%1\" --keep-source");
 
-    // 13 archive exts * (1 root + 4*2 subentries) + 1 dir root + 2*2 dir subentries = 13*9 + 5 = 122
-    expect(entries.length).toBe(CONTEXT_MENU_ARCHIVE_EXTS.length * 9 + 5);
+    // 1 universal (*) root + 5*2 subentries + 1 dir root + 2*2 dir subentries = 11 + 5 = 16
+    expect(entries.length).toBe(16);
   });
 });

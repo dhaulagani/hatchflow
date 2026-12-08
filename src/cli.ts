@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, copyFileSync } from "node:fs";
+import { basename, dirname, join, parse, resolve } from "node:path";
 import { isSupportedArchive, loadConfig } from "./config";
 import {
   getContextMenuStatus,
@@ -7,7 +7,7 @@ import {
   uninstallContextMenu,
 } from "./context_menu";
 import { AuditDB } from "./db";
-import { resolveHatchZipBin } from "./hatchzip";
+import { packArchive, resolveHatchZipBin } from "./hatchzip";
 import { processArchive } from "./pipeline";
 import { startDashboardServer } from "./server";
 import { startInboxWatcher } from "./watcher";
@@ -18,6 +18,7 @@ HatchFlow — Automated In-Place Archive Inbox Processor (Bun + HatchZip)
 
 Usage:
   hatchflow run <archive> [--config <path>] [--keep-archive]
+  hatchflow pack <file-or-folder> [-o <dest.zip>] [--config <path>]
   hatchflow scan [--inbox <dir>] [--config <path>]
   hatchflow watch [--config <path>] [--ui] [--port 4780]
   hatchflow history [limit] [--config <path>]
@@ -52,6 +53,51 @@ async function main() {
     console.log(`Output:    ${config.outputBaseDir}`);
     console.log(`Database:  ${config.dbPath}`);
     console.log(`Rules:     ${config.rules.length} configured`);
+    return;
+  }
+
+  if (cmd === "pack") {
+    const targetArg = args[1];
+    if (!targetArg) {
+      console.error("Error: missing <file-or-folder> path.");
+      process.exit(2);
+    }
+    const targetPath = resolve(targetArg);
+    if (!existsSync(targetPath)) {
+      console.error(`Error: path not found: ${targetPath}`);
+      process.exit(1);
+    }
+    const bin = resolveHatchZipBin(config.hatchzipBin);
+    const outFlag = getFlagValue(args, "-o") ?? getFlagValue(args, "--output");
+    const stat = statSync(targetPath);
+
+    if (stat.isDirectory()) {
+      const destZip = outFlag ? resolve(outFlag) : `${targetPath}.zip`;
+      const res = await packArchive(bin, targetPath, destZip);
+      if (!res.success) {
+        console.error(`Pack failed: ${res.stderr}`);
+        process.exit(1);
+      }
+      console.log(`Packed folder -> ${destZip}`);
+      return;
+    }
+
+    // Single file: stage into a temporary folder so HatchZip packs it cleanly
+    const parsed = parse(targetPath);
+    const destZip = outFlag ? resolve(outFlag) : join(parsed.dir, `${parsed.name}.zip`);
+    const tmpStage = join(dirname(destZip), `.hatchflow_pack_${Date.now()}`);
+    mkdirSync(tmpStage, { recursive: true });
+    try {
+      copyFileSync(targetPath, join(tmpStage, basename(targetPath)));
+      const res = await packArchive(bin, tmpStage, destZip);
+      if (!res.success) {
+        console.error(`Pack failed: ${res.stderr}`);
+        process.exit(1);
+      }
+      console.log(`Packed file -> ${destZip}`);
+    } finally {
+      rmSync(tmpStage, { recursive: true, force: true });
+    }
     return;
   }
 

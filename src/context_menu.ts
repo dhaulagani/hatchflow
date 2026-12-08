@@ -81,53 +81,56 @@ export function buildContextMenuEntries(opts?: {
 
   const entries: ContextMenuEntry[] = [];
 
-  const archiveSubActions = [
+  const fileSubActions = [
     {
-      key: "01_extract_sort_inplace",
+      key: "01_pack_zip",
+      label: "Pack to ZIP (HatchZip)",
+      cmd: wrapCmd(`${commandPrefix} pack "%1" --config "${configPath}"`),
+    },
+    {
+      key: "02_extract_sort_inplace",
       label: "Extract && Sort In-Place (Save Space)",
       cmd: wrapCmd(`${commandPrefix} run "%1" --config "${configPath}"`),
     },
     {
-      key: "02_extract_sort_keep",
+      key: "03_extract_sort_keep",
       label: "Extract && Sort (Keep Archive)",
       cmd: wrapCmd(`${commandPrefix} run "%1" --keep-archive --config "${configPath}"`),
     },
     {
-      key: "03_extract_here_inplace",
+      key: "04_extract_here_inplace",
       label: "Extract Here In-Place (HatchZip)",
       cmd: wrapCmd(`"${hatchzipBin}" extract "%1" -y`),
     },
     {
-      key: "04_check_space",
+      key: "05_check_space",
       label: "Check Space Plan",
       cmd: wrapCmd(`"${hatchzipBin}" check "%1"`, true),
     },
   ];
 
-  // Cascading submenu on supported archive extensions (per-user HKCU, no admin required)
-  for (const ext of CONTEXT_MENU_ARCHIVE_EXTS) {
-    const base = `HKCU\\Software\\Classes\\SystemFileAssociations\\${ext}\\shell\\HatchFlow`;
+  // Universal cascading submenu on ALL files (*) — matches 7-Zip/WinRAR behavior
+  const allFilesBase = "HKCU\\Software\\Classes\\*\\shell\\HatchFlow";
+  entries.push({
+    regPath: allFilesBase,
+    values: [
+      { name: "MUIVerb", type: "REG_SZ", data: "HatchFlow" },
+      { name: "SubCommands", type: "REG_SZ", data: "" },
+      { name: "Icon", type: "REG_SZ", data: iconPath },
+    ],
+  });
+  for (const act of fileSubActions) {
     entries.push({
-      regPath: base,
+      regPath: `${allFilesBase}\\shell\\${act.key}`,
       values: [
-        { name: "MUIVerb", type: "REG_SZ", data: "HatchFlow" },
-        { name: "SubCommands", type: "REG_SZ", data: "" },
+        { name: "MUIVerb", type: "REG_SZ", data: act.label },
         { name: "Icon", type: "REG_SZ", data: iconPath },
       ],
     });
-    for (const act of archiveSubActions) {
-      entries.push({
-        regPath: `${base}\\shell\\${act.key}`,
-        values: [
-          { name: "MUIVerb", type: "REG_SZ", data: act.label },
-          { name: "Icon", type: "REG_SZ", data: iconPath },
-        ],
-      });
-      entries.push({
-        regPath: `${base}\\shell\\${act.key}\\command`,
-        values: [{ name: "", type: "REG_SZ", data: act.cmd }],
-      });
-    }
+    entries.push({
+      regPath: `${allFilesBase}\\shell\\${act.key}\\command`,
+      values: [{ name: "", type: "REG_SZ", data: act.cmd }],
+    });
   }
 
   // Cascading submenu on folders: Pack to ZIP + Scan folder
@@ -212,10 +215,11 @@ export async function uninstallContextMenu(): Promise<{ removedRoots: number }> 
   }
 
   const roots = [
+    "HKCU\\Software\\Classes\\*\\shell\\HatchFlow",
+    "HKCU\\Software\\Classes\\Directory\\shell\\HatchFlow",
     ...CONTEXT_MENU_ARCHIVE_EXTS.map(
       (ext) => `HKCU\\Software\\Classes\\SystemFileAssociations\\${ext}\\shell\\HatchFlow`
     ),
-    "HKCU\\Software\\Classes\\Directory\\shell\\HatchFlow",
   ];
 
   let removed = 0;
@@ -236,19 +240,14 @@ export async function getContextMenuStatus(): Promise<{
     return { installed: false, registeredExtensions: [], directoryMenuInstalled: false };
   }
 
-  const registeredExtensions: string[] = [];
-  for (const ext of CONTEXT_MENU_ARCHIVE_EXTS) {
-    const regPath = `HKCU\\Software\\Classes\\SystemFileAssociations\\${ext}\\shell\\HatchFlow`;
-    const res = await runReg(["query", regPath]);
-    if (res.exitCode === 0) registeredExtensions.push(ext);
-  }
-
+  const allFilesRes = await runReg(["query", "HKCU\\Software\\Classes\\*\\shell\\HatchFlow"]);
   const dirRes = await runReg(["query", "HKCU\\Software\\Classes\\Directory\\shell\\HatchFlow"]);
+  const allFilesInstalled = allFilesRes.exitCode === 0;
   const directoryMenuInstalled = dirRes.exitCode === 0;
 
   return {
-    installed: registeredExtensions.length > 0 && directoryMenuInstalled,
-    registeredExtensions,
+    installed: allFilesInstalled && directoryMenuInstalled,
+    registeredExtensions: allFilesInstalled ? ["* (all files)"] : [],
     directoryMenuInstalled,
   };
 }
