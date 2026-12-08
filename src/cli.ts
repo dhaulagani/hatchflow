@@ -1,6 +1,11 @@
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isSupportedArchive, loadConfig } from "./config";
+import {
+  getContextMenuStatus,
+  installContextMenu,
+  uninstallContextMenu,
+} from "./context_menu";
 import { AuditDB } from "./db";
 import { resolveHatchZipBin } from "./hatchzip";
 import { processArchive } from "./pipeline";
@@ -13,9 +18,10 @@ HatchFlow — Automated In-Place Archive Inbox Processor (Bun + HatchZip)
 
 Usage:
   hatchflow run <archive> [--config <path>] [--keep-archive]
-  hatchflow scan [--config <path>]
+  hatchflow scan [--inbox <dir>] [--config <path>]
   hatchflow watch [--config <path>] [--ui] [--port 4780]
   hatchflow history [limit] [--config <path>]
+  hatchflow context-menu <install|uninstall|status>
   hatchflow doctor [--config <path>]
 `);
 }
@@ -49,6 +55,32 @@ async function main() {
     return;
   }
 
+  if (cmd === "context-menu") {
+    const action = args[1];
+    if (action === "install") {
+      const res = await installContextMenu({ hatchzipBin: config.hatchzipBin });
+      console.log(
+        `Installed Windows Explorer context menu (${res.installedKeys} keys across ${res.extensions.length} archive types + folder menu).`
+      );
+      console.log("Note: On Windows 11, look under 'Show more options' (Shift + Right-click).");
+      return;
+    }
+    if (action === "uninstall") {
+      const res = await uninstallContextMenu();
+      console.log(`Removed Windows Explorer context menu (${res.removedRoots} menu roots deleted).`);
+      return;
+    }
+    if (action === "status") {
+      const st = await getContextMenuStatus();
+      console.log(`Installed: ${st.installed}`);
+      console.log(`Folder menu: ${st.directoryMenuInstalled}`);
+      console.log(`Archive extensions (${st.registeredExtensions.length}): ${st.registeredExtensions.join(", ")}`);
+      return;
+    }
+    console.error("Usage: hatchflow context-menu <install|uninstall|status>");
+    process.exit(2);
+  }
+
   const db = new AuditDB(config.dbPath);
 
   if (cmd === "run") {
@@ -67,17 +99,19 @@ async function main() {
   }
 
   if (cmd === "scan") {
-    mkdirSync(config.inboxDir, { recursive: true });
-    const entries = readdirSync(config.inboxDir, { withFileTypes: true }).filter(
+    const inboxOverride = getFlagValue(args, "--inbox");
+    const targetInbox = inboxOverride ? resolve(inboxOverride) : config.inboxDir;
+    mkdirSync(targetInbox, { recursive: true });
+    const entries = readdirSync(targetInbox, { withFileTypes: true }).filter(
       (e) => e.isFile() && isSupportedArchive(e.name)
     );
     if (entries.length === 0) {
-      console.log(`No supported archives found in ${config.inboxDir}`);
+      console.log(`No supported archives found in ${targetInbox}`);
       db.close();
       return;
     }
     for (const entry of entries) {
-      const res = await processArchive(join(config.inboxDir, entry.name), config, db);
+      const res = await processArchive(join(targetInbox, entry.name), config, db);
       console.log(
         `[#${res.runId}] ${res.archiveName} -> ${res.status} (${res.durationMs}ms) | routed=${res.filesRouted}`
       );

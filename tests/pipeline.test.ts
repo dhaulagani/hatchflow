@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_CONFIG, isSupportedArchive } from "../src/config";
+import { buildContextMenuEntries, CONTEXT_MENU_ARCHIVE_EXTS } from "../src/context_menu";
 import { AuditDB } from "../src/db";
 import { packArchive, resolveHatchZipBin } from "../src/hatchzip";
 import { processArchive } from "../src/pipeline";
@@ -102,5 +103,27 @@ describe("HatchFlow Core & E2E Pipeline", () => {
     expect(db.getRunFiles(res.runId).length).toBe(4);
 
     db.close();
+  });
+
+  test("builds cascading Windows Explorer context menu registry specs", () => {
+    const entries = buildContextMenuEntries({
+      projectRoot: join(import.meta.dir, ".."),
+      hatchzipBin: resolveHatchZipBin(),
+    });
+
+    const zipRoot = entries.find(
+      (e) => e.regPath === "HKCU\\Software\\Classes\\SystemFileAssociations\\.zip\\shell\\HatchFlow"
+    );
+    expect(zipRoot).toBeDefined();
+    expect(zipRoot?.values.some((v) => v.name === "SubCommands" && v.data === "")).toBe(true);
+
+    const dirPackCmd = entries.find(
+      (e) => e.regPath === "HKCU\\Software\\Classes\\Directory\\shell\\HatchFlow\\shell\\01_pack_zip\\command"
+    );
+    expect(dirPackCmd).toBeDefined();
+    expect(dirPackCmd?.values[0].data).toContain("pack \"%1\" --keep-source");
+
+    // 13 archive exts * (1 root + 4*2 subentries) + 1 dir root + 2*2 dir subentries = 13*9 + 5 = 122
+    expect(entries.length).toBe(CONTEXT_MENU_ARCHIVE_EXTS.length * 9 + 5);
   });
 });

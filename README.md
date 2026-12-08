@@ -49,7 +49,27 @@ bun run src/cli.ts watch --ui --port 4780
 
 # 5. View SQLite audit history & metrics
 bun run src/cli.ts history
+
+# 6. Install / remove Windows Explorer right-click context menu (per-user, no admin required)
+bun run src/cli.ts context-menu install
+bun run src/cli.ts context-menu status
+bun run src/cli.ts context-menu uninstall
 ```
+
+## Windows Explorer Right-Click Integration
+
+Running `context-menu install` registers a native per-user (`HKCU`) cascading **HatchFlow** submenu (no administrator privileges required):
+
+- **On archive files** (`.zip`, `.7z`, `.rar`, `.tar`, `.gz`, `.tgz`, `.bz2`, `.xz`, `.zst`, `.001`):
+  - *Extract & Sort In-Place (Save Space)*
+  - *Extract & Sort (Keep Archive)*
+  - *Extract Here In-Place (HatchZip)*
+  - *Check Space Plan*
+- **On folders**:
+  - *Pack Folder to ZIP (HatchZip)*
+  - *Scan Folder Archives with HatchFlow*
+
+> On Windows 11, classic `HKCU` shell extensions appear under **Show more options** (`Shift + Right-click`).
 
 ### Standalone Binary Build
 
