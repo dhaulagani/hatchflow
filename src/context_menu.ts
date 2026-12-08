@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { resolveHatchZipBin } from "./hatchzip";
 
 export const CONTEXT_MENU_ARCHIVE_EXTS = [
@@ -28,8 +28,16 @@ export function resolveHatchFlowRunner(projectRoot?: string): {
   iconPath: string;
   configPath: string;
 } {
-  const root = resolve(projectRoot ?? join(import.meta.dir, ".."));
-  const compiledExe = join(root, "bin", "hatchflow.exe");
+  const execName = basename(process.execPath).toLowerCase();
+  const isBunRuntime = execName === "bun" || execName === "bun.exe";
+
+  // In compiled Bun executables, import.meta.dir points to virtual B:\~BUN; use execPath / cwd instead.
+  const inferredRoot = isBunRuntime
+    ? resolve(import.meta.dir, "..")
+    : resolve(dirname(process.execPath), "..");
+  const root = resolve(projectRoot ?? (existsSync(join(process.cwd(), "hatchflow.json")) ? process.cwd() : inferredRoot));
+
+  const compiledExe = isBunRuntime ? join(root, "bin", "hatchflow.exe") : process.execPath;
   const configPath = join(root, "hatchflow.json");
   const hatchzipGui = join(root, "bin", "hatchzip-gui.exe");
   const hatchzipCli = resolveHatchZipBin();
@@ -40,7 +48,7 @@ export function resolveHatchFlowRunner(projectRoot?: string): {
       ? `${compiledExe},0`
       : `${hatchzipCli},0`;
 
-  if (existsSync(compiledExe)) {
+  if (!isBunRuntime || existsSync(compiledExe)) {
     return {
       commandPrefix: `"${compiledExe}"`,
       iconPath,
@@ -67,7 +75,7 @@ export function buildContextMenuEntries(opts?: {
   projectRoot?: string;
   hatchzipBin?: string;
 }): ContextMenuEntry[] {
-  const root = resolve(opts?.projectRoot ?? join(import.meta.dir, ".."));
+  const root = opts?.projectRoot ? resolve(opts.projectRoot) : undefined;
   const hatchzipBin = opts?.hatchzipBin ?? resolveHatchZipBin();
   const { commandPrefix, iconPath, configPath } = resolveHatchFlowRunner(root);
 
